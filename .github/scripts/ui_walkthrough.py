@@ -97,13 +97,6 @@ def wallpaper():
     adb("shell", "input", "keyevent", "3")  # HOME
     time.sleep(4)
     shot("5-home-screen")
-    adb("shell", "input", "keyevent", "26")  # screen off
-    time.sleep(2)
-    adb("shell", "input", "keyevent", "26")  # screen on -> lock screen
-    time.sleep(3)
-    shot("6-lock-screen")
-    adb("shell", "wm", "dismiss-keyguard", check=False)
-    time.sleep(2)
 
 
 attempt("live wallpaper", wallpaper)
@@ -117,14 +110,13 @@ def screensaver():
     tap(is_("Set as screen saver"))
     time.sleep(3)
     shot("7-screensaver-settings")
-    comp = f"{PKG}/.CounterDreamService"
-    adb("shell", "settings", "put", "secure", "screensaver_components", comp)
-    adb("shell", "settings", "put", "secure", "screensaver_enabled", "1")
-    out = adb("shell", "am", "start", "-n", "com.android.systemui/.Somnambulator", check=False)
-    print("somnambulator:", out.strip(), flush=True)
-    time.sleep(3)
-    if "dream" not in adb("shell", "dumpsys", "dreams", check=False).lower() or "mDreamToken=null" in adb("shell", "dumpsys", "dreams", check=False):
-        print("trying cmd dreams:", adb("shell", "cmd", "dreams", "start-dreaming", check=False), flush=True)
+    # Pick Moon Countdown in the system list, then use the system "Preview" button.
+    adb("shell", "input", "swipe", "540", "1800", "540", "1100", "400")
+    time.sleep(2)
+    tap(lambda t: t.startswith("Moon Count"))
+    time.sleep(2)
+    shot("7b-screensaver-chosen")
+    tap(lambda t: t.lower() == "preview", scroll=False)
     time.sleep(6)
     shot("8-screen-saver")
 
