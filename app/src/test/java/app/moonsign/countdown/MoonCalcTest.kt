@@ -39,4 +39,10 @@ class MoonCalcTest {
         assertTrue(s.enteredAt.isBefore(now) && s.leavesAt.isAfter(now))
         assertEquals(Sign.GEMINI, MoonCalc.moonSign(s.leavesAt.plusSeconds(5)))
     }
+
+    @Test
+    fun defaultBirthIsTaurus() {
+        val d = BirthStore.DEFAULT
+        assertEquals(Sign.TAURUS, MoonCalc.sunSignAtBirth(LocalDateTime.of(d.date, d.time), d.zone).sign)
+    }
 }

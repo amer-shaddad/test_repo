@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Moon Countdown</string>
+    <string name="wallpaper_description">Your counters, in days and hours</string>
 </resources>

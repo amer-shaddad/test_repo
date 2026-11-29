@@ -56,56 +56,81 @@ def is_(s):
     return lambda t: t == s
 
 
+problems = []
+
+
+def attempt(label, fn):
+    try:
+        fn()
+    except BaseException as e:  # keep going so the remaining screenshots still get taken
+        print(f"STEP FAILED: {label}: {e}", flush=True)
+        problems.append(label)
+
+
 adb("shell", "settings", "put", "global", "window_animation_scale", "0")
 adb("shell", "settings", "put", "global", "transition_animation_scale", "0")
-adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
-time.sleep(4)
-find(is_("☾ Moon Countdown"), scroll=False)
-shot("1-setup-empty")
 
-# Birth date: open the picker and accept its default (1 Jan 1990).
-tap(is_("Choose date"))
-shot("2-date-picker")
-tap(lambda t: t.upper() == "OK", scroll=False)
-
-# Birth time: accept the default (12:00).
-tap(is_("Choose time"))
-tap(lambda t: t.upper() == "OK", scroll=False)
-
-# Birth place: search a real city through the live geocoding service.
-# The city box is the last text-entry field on the screen.
-adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
-xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
-boxes = re.findall(r'class="android.widget.EditText"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
-if not boxes:
-    sys.exit("No text fields found")
-x1, y1, x2, y2 = map(int, boxes[-1])
-adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-time.sleep(1)
-adb("shell", "input", "text", "London")
-adb("shell", "input", "keyevent", "66")  # keyboard "search" key
-time.sleep(5)
-adb("shell", "input", "keyevent", "4")  # hide keyboard if still open
-time.sleep(1)
-shot("3-city-results")
-tap(lambda t: t.startswith("London, England"))
-
-# Count-up start: accept the picker's default (1 January this year, 00:00).
-tap(is_("Choose start date"))
-tap(lambda t: t.upper() == "OK", scroll=False)
-shot("4-setup-filled")
-
-tap(is_("Save"))
-time.sleep(6)
-find(is_("↑"), scroll=False)
-shot("5-counters")
-
-# Close and reopen: details should be remembered.
-adb("shell", "am", "force-stop", PKG)
+# 1. First launch: the built-in defaults go straight to the counters.
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
 time.sleep(6)
 find(is_("↑"), scroll=False)
-shot("6-reopened")
+shot("1-main")
+
+# 2. Settings show the default birth details and count-up date.
 tap(is_("Settings"), scroll=False)
-shot("7-settings")
+find(is_("May 9, 1989"), scroll=False)
+shot("2-settings-top")
+find(is_("Set as live wallpaper"))
+time.sleep(1)
+shot("3-settings-wallpaper-buttons")
+
+
+# 3. Live wallpaper: open the system preview from the app, then apply it.
+def wallpaper():
+    tap(is_("Set as live wallpaper"), scroll=False)
+    time.sleep(5)
+    shot("4-wallpaper-preview")
+    tap(lambda t: t.lower() in ("set wallpaper", "set"), scroll=False)
+    time.sleep(2)
+    attempt("choose home+lock", lambda: tap(lambda t: "lock" in t.lower() and "home" in t.lower(), tries=3, scroll=False))
+    time.sleep(3)
+    adb("shell", "input", "keyevent", "3")  # HOME
+    time.sleep(4)
+    shot("5-home-screen")
+    adb("shell", "input", "keyevent", "26")  # screen off
+    time.sleep(2)
+    adb("shell", "input", "keyevent", "26")  # screen on -> lock screen
+    time.sleep(3)
+    shot("6-lock-screen")
+    adb("shell", "wm", "dismiss-keyguard", check=False)
+    time.sleep(2)
+
+
+attempt("live wallpaper", wallpaper)
+
+
+# 4. Screen saver: the app's button opens the system list, then start it.
+def screensaver():
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
+    time.sleep(3)
+    tap(is_("Settings"), scroll=False)
+    tap(is_("Set as screen saver"))
+    time.sleep(3)
+    shot("7-screensaver-settings")
+    comp = f"{PKG}/.CounterDreamService"
+    adb("shell", "settings", "put", "secure", "screensaver_components", comp)
+    adb("shell", "settings", "put", "secure", "screensaver_enabled", "1")
+    out = adb("shell", "am", "start", "-n", "com.android.systemui/.Somnambulator", check=False)
+    print("somnambulator:", out.strip(), flush=True)
+    time.sleep(3)
+    if "dream" not in adb("shell", "dumpsys", "dreams", check=False).lower() or "mDreamToken=null" in adb("shell", "dumpsys", "dreams", check=False):
+        print("trying cmd dreams:", adb("shell", "cmd", "dreams", "start-dreaming", check=False), flush=True)
+    time.sleep(6)
+    shot("8-screen-saver")
+
+
+attempt("screen saver", screensaver)
+
+if problems:
+    sys.exit(f"Walkthrough finished with failed steps: {problems}")
 print("UI walkthrough passed")

@@ -110,13 +110,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MoonApp(store: BirthStore) {
     var birth by remember { mutableStateOf(store.load()) }
-    var editing by remember { mutableStateOf(birth == null) }
+    var editing by remember { mutableStateOf(false) }
 
     val current = birth
-    if (editing || current == null) {
+    if (editing) {
         SetupScreen(
             initial = current,
-            canCancel = current != null,
+            canCancel = true,
             onCancel = { editing = false },
             onSave = {
                 store.save(it)
@@ -327,6 +327,25 @@ private fun SetupScreen(
         if (canCancel) {
             TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
         }
+
+        HorizontalDivider(color = NightCard)
+        SectionLabel("Wallpaper & screen saver")
+        Text(
+            "Show the counters on your home screen as a live wallpaper, as a screen saver " +
+                "while charging, or both. They update by themselves. Save your details first.",
+            color = Muted, fontSize = 13.sp,
+        )
+        OutlinedButton(onClick = { openLiveWallpaperPicker(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Set as live wallpaper")
+        }
+        OutlinedButton(onClick = { openScreenSaverSettings(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Set as screen saver")
+        }
+        Text(
+            "For screen saver: choose \"Moon Countdown\" in the list that opens. Some phones hide this setting.",
+            color = Muted, fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(24.dp))
     }
 
     if (showZonePicker) {
@@ -338,6 +357,31 @@ private fun SetupScreen(
                 showZonePicker = false
             },
         )
+    }
+}
+
+private fun openLiveWallpaperPicker(context: android.content.Context) {
+    val direct = android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+        .putExtra(
+            android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+            android.content.ComponentName(context, CounterWallpaperService::class.java),
+        )
+    val chooser = android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)
+    for (intent in listOf(direct, chooser)) {
+        try {
+            context.startActivity(intent)
+            return
+        } catch (_: Exception) {
+        }
+    }
+    android.widget.Toast.makeText(context, "This phone has no live wallpaper picker", android.widget.Toast.LENGTH_LONG).show()
+}
+
+private fun openScreenSaverSettings(context: android.content.Context) {
+    try {
+        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+    } catch (_: Exception) {
+        android.widget.Toast.makeText(context, "This phone doesn't offer screen savers", android.widget.Toast.LENGTH_LONG).show()
     }
 }
 
@@ -406,12 +450,7 @@ private fun CountdownScreen(birth: BirthData, onEdit: () -> Unit) {
         }
     }
     // Recalculate the Moon timing when we start and whenever a countdown hits zero.
-    val target = status?.let { s ->
-        when (s) {
-            is MoonCalc.Status.Waiting -> s.entersAt
-            is MoonCalc.Status.InSign -> s.leavesAt
-        }
-    }
+    val target = status?.countdownTo
     val needsRefresh = target == null || status?.target != sign || !now.isBefore(target)
     LaunchedEffect(needsRefresh) {
         if (needsRefresh) {

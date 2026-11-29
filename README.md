@@ -8,7 +8,9 @@ An optional second counter counts **up** in days and hours from a date you set.
 
 The main screen is deliberately bare: just the numbers (○ = counting to the Moon's
 entry, ● = counting to its exit, ↑ = the count-up). Birth details and the count-up
-date are under **Settings**.
+date are under **Settings**, where you can also turn the counters into a
+**live wallpaper** and/or a **screen saver**; both update by themselves.
+Until you change them, the app starts with built-in default details.
 
 ## Install on your phone
 

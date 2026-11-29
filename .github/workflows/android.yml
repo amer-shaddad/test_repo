@@ -89,7 +89,7 @@ jobs:
           path: screenshots/
 
       - name: Add screenshots to test build page
-        if: github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload test-build screenshots/*.png --clobber

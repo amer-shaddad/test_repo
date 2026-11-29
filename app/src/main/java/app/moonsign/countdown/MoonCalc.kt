@@ -118,6 +118,12 @@ object MoonCalc {
 
     sealed interface Status {
         val target: Sign
+        /** The moment the current countdown runs to. */
+        val countdownTo: Instant
+            get() = when (this) {
+                is Waiting -> entersAt
+                is InSign -> leavesAt
+            }
         /** Moon is outside the target sign; it will enter at [entersAt]. */
         data class Waiting(
             override val target: Sign,
