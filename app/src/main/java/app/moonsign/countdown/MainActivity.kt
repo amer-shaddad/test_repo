@@ -147,6 +147,8 @@ private fun SetupScreen(
     var time by remember { mutableStateOf(initial?.time) }
     var placeLabel by remember { mutableStateOf(initial?.placeLabel ?: "") }
     var zoneId by remember { mutableStateOf(initial?.zoneId) }
+    var countUpDate by remember { mutableStateOf(initial?.countUpFrom?.toLocalDate()) }
+    var countUpTime by remember { mutableStateOf(initial?.countUpFrom?.toLocalTime() ?: LocalTime.MIDNIGHT) }
 
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
@@ -267,6 +269,37 @@ private fun SetupScreen(
             Text(if (zoneId == null) "No internet? Pick a time zone by hand" else "Change time zone by hand")
         }
 
+        HorizontalDivider(color = NightCard)
+        SectionLabel("Count up from (optional)")
+        Text("A date of your choice. The app counts the days and hours since then.", color = Muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val d = countUpDate ?: LocalDate.now().withDayOfYear(1)
+                    DatePickerDialog(context, { _, y, m, day ->
+                        countUpDate = LocalDate.of(y, m + 1, day)
+                    }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+                },
+                modifier = Modifier.weight(1.4f),
+            ) {
+                Text(countUpDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: "Choose start date")
+            }
+            OutlinedButton(
+                onClick = {
+                    TimePickerDialog(context, { _, h, min ->
+                        countUpTime = LocalTime.of(h, min)
+                    }, countUpTime.hour, countUpTime.minute, DateFormat.is24HourFormat(context)).show()
+                },
+                enabled = countUpDate != null,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(countUpTime.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)))
+            }
+        }
+        if (countUpDate != null) {
+            TextButton(onClick = { countUpDate = null }) { Text("Remove count-up") }
+        }
+
         val ready = date != null && time != null && zoneId != null
         Button(
             onClick = {
@@ -277,6 +310,7 @@ private fun SetupScreen(
                         time = time!!,
                         placeLabel = placeLabel.ifBlank { zoneId!! },
                         zoneId = zoneId!!,
+                        countUpFrom = countUpDate?.atTime(countUpTime),
                     )
                 )
             },
@@ -285,7 +319,7 @@ private fun SetupScreen(
                 .fillMaxWidth()
                 .height(52.dp),
         ) {
-            Text("Start countdown", fontSize = 17.sp)
+            Text("Save", fontSize = 17.sp)
         }
         if (!ready) {
             Text("Choose a date, a time and a place to continue.", color = Muted, fontSize = 13.sp)
@@ -351,17 +385,20 @@ private fun ZonePickerDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     )
 }
 
-// ------------------------------------------------------------ Countdown screen
+// ------------------------------------------------------------- Counter screen
+//
+// Deliberately bare: only numbers for days and hours, no sign names or
+// explanations. Only the owner knows what the counters mean.
 
 @Composable
 private fun CountdownScreen(birth: BirthData, onEdit: () -> Unit) {
-    val sun = remember(birth) {
-        MoonCalc.sunSignAtBirth(LocalDateTime.of(birth.date, birth.time), birth.zone)
+    val sign = remember(birth) {
+        MoonCalc.sunSignAtBirth(LocalDateTime.of(birth.date, birth.time), birth.zone).sign
     }
     var now by remember { mutableStateOf(Instant.now()) }
     var status by remember { mutableStateOf<MoonCalc.Status?>(null) }
 
-    // Tick every second.
+    // Tick every second so the hours roll over on time.
     LaunchedEffect(Unit) {
         while (true) {
             now = Instant.now()
@@ -369,120 +406,61 @@ private fun CountdownScreen(birth: BirthData, onEdit: () -> Unit) {
         }
     }
     // Recalculate the Moon timing when we start and whenever a countdown hits zero.
-    val needsRefresh = status.let { s ->
-        s == null || s.target != sun.sign || !now.isBefore(
-            when (s) {
-                is MoonCalc.Status.Waiting -> s.entersAt
-                is MoonCalc.Status.InSign -> s.leavesAt
-            }
-        )
+    val target = status?.let { s ->
+        when (s) {
+            is MoonCalc.Status.Waiting -> s.entersAt
+            is MoonCalc.Status.InSign -> s.leavesAt
+        }
     }
+    val needsRefresh = target == null || status?.target != sign || !now.isBefore(target)
     LaunchedEffect(needsRefresh) {
         if (needsRefresh) {
-            status = withContext(Dispatchers.Default) { MoonCalc.status(sun.sign, Instant.now()) }
+            status = withContext(Dispatchers.Default) { MoonCalc.status(sign, Instant.now()) }
         }
     }
 
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        val who = if (birth.name.isNotBlank()) "${birth.name}'s" else "Your"
-        Text("$who Sun sign", color = Muted, fontSize = 15.sp)
-        Text(sun.sign.symbol, color = MoonGold, fontSize = 64.sp)
-        Text(sun.sign.label, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Text("Sun at ${sun.format()}", color = Lavender, fontSize = 14.sp)
-        if (sun.distanceToCusp < 1.0) {
-            Text(
-                "You were born close to the edge of two signs, so the birth time and place matter. " +
-                    "Double-check them if this looks wrong.",
-                color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
-            )
+        Spacer(Modifier.weight(1f))
+        if (target == null) {
+            CircularProgressIndicator()
+        } else {
+            // A filled dot when the countdown runs to an exit, a ring when it runs to an entry.
+            val marker = if (status is MoonCalc.Status.InSign) "●" else "○"
+            Counter(marker = marker, seconds = Duration.between(now, target).seconds)
         }
-
-        when (val s = status) {
-            null -> CircularProgressIndicator()
-            is MoonCalc.Status.Waiting -> CountdownCard(
-                headline = "The Moon enters ${s.target.label} in",
-                remaining = Duration.between(now, s.entersAt),
-                detailLines = listOf(
-                    "Arrives: ${formatLocal(s.entersAt)}",
-                    "Stays until: ${formatLocal(s.leavesAt)}",
-                    "The Moon is in ${s.currentMoonSign.symbol} ${s.currentMoonSign.label} right now.",
-                ),
-            )
-            is MoonCalc.Status.InSign -> CountdownCard(
-                headline = "🌙 The Moon is in ${s.target.label} now!\nIt leaves in",
-                remaining = Duration.between(now, s.leavesAt),
-                detailLines = listOf(
-                    "Arrived: ${formatLocal(s.enteredAt)}",
-                    "Leaves: ${formatLocal(s.leavesAt)}",
-                ),
-            )
+        birth.countUpFrom?.let { from ->
+            Spacer(Modifier.height(56.dp))
+            val start = from.atZone(ZoneId.systemDefault()).toInstant()
+            Counter(marker = "↑", seconds = Duration.between(start, now).seconds)
         }
-
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Born ${birth.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}, " +
-                "${birth.time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))} · ${birth.placeLabel}",
-            color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center,
-        )
-        OutlinedButton(onClick = onEdit) { Text("Edit birth details") }
-        Text(
-            "Times are shown in your phone's time zone (${ZoneId.systemDefault().id}).",
-            color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center,
-        )
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = onEdit) { Text("Settings", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp) }
     }
 }
 
 @Composable
-private fun CountdownCard(headline: String, remaining: Duration, detailLines: List<String>) {
-    val total = remaining.seconds.coerceAtLeast(0)
+private fun Counter(marker: String, seconds: Long) {
+    val total = seconds.coerceAtLeast(0)
     val days = total / 86400
     val hours = (total % 86400) / 3600
-    val minutes = (total % 3600) / 60
-    val seconds = total % 60
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = NightCard),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(headline, color = Lavender, fontSize = 17.sp, textAlign = TextAlign.Center)
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                BigNumber(days, "days")
-                BigNumber(hours, "hours")
-            }
-            Text(
-                String.format(Locale.US, "%02d min %02d sec", minutes, seconds),
-                color = Muted, fontSize = 16.sp,
-            )
-            HorizontalDivider(color = Night)
-            detailLines.forEach { Text(it, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(marker, color = Muted, fontSize = 16.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            BigNumber(days, "d")
+            BigNumber(hours, "h")
         }
     }
 }
 
 @Composable
 private fun BigNumber(value: Long, unit: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value.toString(), color = MoonGold, fontSize = 56.sp, fontWeight = FontWeight.Bold)
-        Text(unit, color = Muted, fontSize = 14.sp)
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(value.toString(), color = MoonGold, fontSize = 72.sp, fontWeight = FontWeight.Bold)
+        Text(unit, color = Muted, fontSize = 22.sp, modifier = Modifier.padding(start = 4.dp, bottom = 14.dp))
     }
 }
-
-private val localFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.getDefault())
-
-private fun formatLocal(instant: Instant): String =
-    instant.atZone(ZoneId.systemDefault()).format(localFormatter)

@@ -89,21 +89,23 @@ adb("shell", "input", "keyevent", "4")  # hide keyboard if still open
 time.sleep(1)
 shot("3-city-results")
 tap(lambda t: t.startswith("London, England"))
+
+# Count-up start: accept the picker's default (1 January this year, 00:00).
+tap(is_("Choose start date"))
+tap(lambda t: t.upper() == "OK", scroll=False)
 shot("4-setup-filled")
 
-tap(is_("Start countdown"))
+tap(is_("Save"))
 time.sleep(6)
-adb("shell", "input", "swipe", "540", "900", "540", "1700", "200")  # scroll back to top
-time.sleep(1)
-find(lambda t: t.startswith("The Moon enters") or t.startswith("🌙 The Moon is in"), scroll=False)
-shot("5-countdown")
-time.sleep(5)
-shot("6-countdown-5s-later")
+find(is_("↑"), scroll=False)
+shot("5-counters")
 
 # Close and reopen: details should be remembered.
 adb("shell", "am", "force-stop", PKG)
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
 time.sleep(6)
-find(lambda t: t.startswith("The Moon enters") or t.startswith("🌙 The Moon is in"), scroll=False)
-shot("7-reopened")
+find(is_("↑"), scroll=False)
+shot("6-reopened")
+tap(is_("Settings"), scroll=False)
+shot("7-settings")
 print("UI walkthrough passed")

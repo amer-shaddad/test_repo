@@ -2,6 +2,7 @@ package app.moonsign.countdown
 
 import android.content.Context
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -11,6 +12,8 @@ data class BirthData(
     val time: LocalTime,
     val placeLabel: String,
     val zoneId: String,
+    /** Start of the count-up, in the phone's local time. Null if not set. */
+    val countUpFrom: LocalDateTime? = null,
 ) {
     val zone: ZoneId get() = ZoneId.of(zoneId)
 }
@@ -30,6 +33,7 @@ class BirthStore(context: Context) {
                 time = LocalTime.parse(time),
                 placeLabel = prefs.getString("place", "") ?: "",
                 zoneId = ZoneId.of(zone).id,
+                countUpFrom = prefs.getString("countUpFrom", null)?.let { LocalDateTime.parse(it) },
             )
         }.getOrNull()
     }
@@ -41,6 +45,7 @@ class BirthStore(context: Context) {
             .putString("time", data.time.toString())
             .putString("place", data.placeLabel)
             .putString("zone", data.zoneId)
+            .putString("countUpFrom", data.countUpFrom?.toString())
             .apply()
     }
 }

@@ -2,8 +2,13 @@
 
 Enter a birth date, time and place. The app works out the **Sun sign** at birth
 (from the Sun's real position, so births near the edge of two signs come out right)
-and shows a live countdown in days and hours until the **Moon enters that sign**.
+and shows a countdown in days and hours until the **Moon enters that sign**.
 While the Moon is in the sign, it counts down to when the Moon **leaves** it.
+An optional second counter counts **up** in days and hours from a date you set.
+
+The main screen is deliberately bare: just the numbers (○ = counting to the Moon's
+entry, ● = counting to its exit, ↑ = the count-up). Birth details and the count-up
+date are under **Settings**.
 
 ## Install on your phone
 
