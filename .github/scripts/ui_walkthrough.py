@@ -35,9 +35,18 @@ def nodes():
 
 def find(pred, tries=8, scroll=True):
     for i in range(tries):
-        for text, center in nodes():
+        found = list(nodes())
+        for text, center in found:
             if pred(text):
                 return text, center
+        # A slow emulator sometimes shows "<app> isn't responding" over everything; wait it out.
+        if any("isn't responding" in t for t, _ in found):
+            for t, (x, y) in found:
+                if t == "Wait":
+                    print("dismissing ANR dialog", flush=True)
+                    adb("shell", "input", "tap", str(x), str(y))
+            time.sleep(3)
+            continue
         if scroll and i % 2 == 1:
             adb("shell", "input", "swipe", "540", "1600", "540", "900", "300")
         time.sleep(1.5)
