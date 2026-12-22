@@ -49,7 +49,8 @@ class CounterWallpaperService : WallpaperService() {
             var canvas: Canvas? = null
             try {
                 canvas = holder.lockCanvas()
-                canvas?.let { renderer.draw(it, it.width, it.height) }
+                // Sit higher than centre so app icons at the bottom don't cover the numbers.
+                canvas?.let { renderer.draw(it, it.width, it.height, centerFraction = 0.4f) }
             } catch (_: Exception) {
             } finally {
                 if (canvas != null) runCatching { holder.unlockCanvasAndPost(canvas) }

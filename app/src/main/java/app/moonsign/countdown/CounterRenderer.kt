@@ -47,7 +47,15 @@ class CounterRenderer(context: Context) {
         }
     }
 
-    fun draw(canvas: Canvas, width: Int, height: Int, shiftY: Float = 0f, now: Instant = Instant.now()) {
+    fun draw(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        shiftY: Float = 0f,
+        now: Instant = Instant.now(),
+        /** Where the block of counters is centred, as a fraction of the height. */
+        centerFraction: Float = 0.5f,
+    ) {
         bgPaint.shader = LinearGradient(
             0f, 0f, 0f, height.toFloat(),
             0xFF0B1026.toInt(), 0xFF1B1745.toInt(), Shader.TileMode.CLAMP,
@@ -69,12 +77,12 @@ class CounterRenderer(context: Context) {
         val up = start?.let { Duration.between(it, now).seconds }
         val cycles = start?.let { cycles(sign, st, it, now) }
 
-        val cy = height / 2f + shiftY
+        val cy = height * centerFraction + shiftY
         if (up == null || cycles == null) {
             drawCounter(canvas, width, cy, marker, down)
         } else {
             // Three rows: countdown, count-up, completed cycles.
-            val gap = big * 1.95f
+            val gap = big * 1.75f
             drawCounter(canvas, width, cy - gap + big * 0.35f, marker, down)
             drawCounter(canvas, width, cy + big * 0.35f, "↑", up)
             val y = cy + gap + big * 0.35f
