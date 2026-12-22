@@ -45,4 +45,24 @@ class MoonCalcTest {
         val d = BirthStore.DEFAULT
         assertEquals(Sign.TAURUS, MoonCalc.sunSignAtBirth(LocalDateTime.of(d.date, d.time), d.zone).sign)
     }
+
+    @Test
+    fun cyclesCountExitsSinceStart() {
+        // Moon left Taurus 2026-11-24 ~11:10 UTC and 2026-12-21 ~22:28 UTC.
+        val start = Instant.parse("2026-11-25T22:00:00Z")
+        assertEquals(0, MoonCalc.countExits(Sign.TAURUS, start, Instant.parse("2026-12-21T22:00:00Z")))
+        assertEquals(1, MoonCalc.countExits(Sign.TAURUS, start, Instant.parse("2026-12-22T17:00:00Z")))
+        assertEquals(2, MoonCalc.countExits(Sign.TAURUS, Instant.parse("2026-11-20T00:00:00Z"), Instant.parse("2026-12-22T17:00:00Z")))
+    }
+
+    @Test
+    fun screenshotCountdownIsNextEntry() {
+        // Dev's screenshot: 2026-12-22 18:59 Asia/Jerusalem showed 24d 11h.
+        val now = Instant.parse("2026-12-22T16:59:00Z")
+        val s = MoonCalc.status(Sign.TAURUS, now)
+        assertTrue(s is MoonCalc.Status.Waiting)
+        val left = Duration.between(now, s.countdownTo).seconds
+        assertEquals(24L, left / 86400)
+        assertEquals(11L, (left % 86400) / 3600)
+    }
 }

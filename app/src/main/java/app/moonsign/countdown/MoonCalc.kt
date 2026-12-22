@@ -139,6 +139,24 @@ object MoonCalc {
         ) : Status
     }
 
+    /**
+     * Counts completed passes of the Moon through [target] between [from] and [to]:
+     * the number of times it left the sign in that span.
+     */
+    fun countExits(target: Sign, from: Instant, to: Instant): Int {
+        if (!from.isBefore(to)) return 0
+        var count = 0
+        var t = from
+        var current = moonSign(t)
+        while (true) {
+            val (at, next) = nextSignChange(t)
+            if (at.isAfter(to)) return count
+            if (current == target) count++
+            current = next
+            t = at
+        }
+    }
+
     fun status(target: Sign, now: Instant): Status {
         val current = moonSign(now)
         return if (current == target) {

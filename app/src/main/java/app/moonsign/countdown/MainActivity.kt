@@ -457,6 +457,14 @@ private fun CountdownScreen(birth: BirthData, onEdit: () -> Unit) {
             status = withContext(Dispatchers.Default) { MoonCalc.status(sign, Instant.now()) }
         }
     }
+    // Completed cycles since the count-up date; recounted whenever the countdown switches.
+    val countUpStart = birth.countUpFrom?.atZone(ZoneId.systemDefault())?.toInstant()
+    var cycles by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(status, countUpStart) {
+        cycles = if (status == null || countUpStart == null) null else withContext(Dispatchers.Default) {
+            MoonCalc.countExits(sign, countUpStart, Instant.now())
+        }
+    }
 
     Column(
         Modifier
@@ -476,6 +484,13 @@ private fun CountdownScreen(birth: BirthData, onEdit: () -> Unit) {
             Spacer(Modifier.height(56.dp))
             val start = from.atZone(ZoneId.systemDefault()).toInstant()
             Counter(marker = "↑", seconds = Duration.between(start, now).seconds)
+        }
+        cycles?.let { n ->
+            Spacer(Modifier.height(56.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("↻", color = Muted, fontSize = 16.sp)
+                Text(n.toString(), color = MoonGold, fontSize = 72.sp, fontWeight = FontWeight.Bold)
+            }
         }
         Spacer(Modifier.weight(1f))
         TextButton(onClick = onEdit) { Text("Settings", color = Muted.copy(alpha = 0.6f), fontSize = 13.sp) }

@@ -21,6 +21,8 @@ class CounterRenderer(context: Context) {
     private val store = BirthStore(context.applicationContext)
     private var cachedSign: Sign? = null
     private var cachedStatus: MoonCalc.Status? = null
+    private var cachedCycles: Int? = null
+    private var cyclesKey: Pair<MoonCalc.Status, Instant>? = null
 
     private val gold = 0xFFF4E3B0.toInt()
     private val muted = 0xFF8A90B8.toInt()
@@ -56,21 +58,40 @@ class CounterRenderer(context: Context) {
         val sign = MoonCalc.sunSignAtBirth(LocalDateTime.of(birth.date, birth.time), birth.zone).sign
         val st = status(now, sign)
 
-        val big = minOf(width, height) * 0.19f
+        val big = minOf(width, height) * 0.17f
         bigPaint.textSize = big
         unitPaint.textSize = big * 0.3f
         markPaint.textSize = big * 0.22f
 
         val down = Duration.between(now, st.countdownTo).seconds
         val marker = if (st is MoonCalc.Status.InSign) "●" else "○"
-        val up = birth.countUpFrom?.let { Duration.between(it.atZone(ZoneId.systemDefault()).toInstant(), now).seconds }
+        val start = birth.countUpFrom?.atZone(ZoneId.systemDefault())?.toInstant()
+        val up = start?.let { Duration.between(it, now).seconds }
+        val cycles = start?.let { cycles(sign, st, it, now) }
 
         val cy = height / 2f + shiftY
-        if (up == null) {
+        if (up == null || cycles == null) {
             drawCounter(canvas, width, cy, marker, down)
         } else {
-            drawCounter(canvas, width, cy - big * 0.85f, marker, down)
-            drawCounter(canvas, width, cy + big * 1.15f, "↑", up)
+            // Three rows: countdown, count-up, completed cycles.
+            val gap = big * 1.95f
+            drawCounter(canvas, width, cy - gap + big * 0.35f, marker, down)
+            drawCounter(canvas, width, cy + big * 0.35f, "↑", up)
+            val y = cy + gap + big * 0.35f
+            canvas.drawText("↻", width / 2f, y - big * 0.95f, markPaint)
+            bigPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText(cycles.toString(), width / 2f, y, bigPaint)
+            bigPaint.textAlign = Paint.Align.LEFT
+        }
+    }
+
+    /** Completed passes since [start]; only recounted when the countdown switches. */
+    private fun cycles(sign: Sign, st: MoonCalc.Status, start: Instant, now: Instant): Int {
+        val key = st to start
+        cachedCycles?.let { if (cyclesKey == key) return it }
+        return MoonCalc.countExits(sign, start, now).also {
+            cachedCycles = it
+            cyclesKey = key
         }
     }
 
