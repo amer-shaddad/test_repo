@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crescent moon: a bright disc with a darker disc cut over it -->
+    <path
+        android:fillColor="#FFF4E3B0"
+        android:pathData="M54,30a24,24 0,1 0,0.01 0z" />
+    <path
+        android:fillColor="#FF141A3A"
+        android:pathData="M64,26a22,22 0,1 0,0.01 0z" />
+    <path
+        android:fillColor="#FFF4E3B0"
+        android:pathData="M76,40l1.5,3.5l3.5,1.5l-3.5,1.5l-1.5,3.5l-1.5,-3.5l-3.5,-1.5l3.5,-1.5z" />
+</vector>

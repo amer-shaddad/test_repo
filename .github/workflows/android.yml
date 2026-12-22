@@ -1,0 +1,95 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Build APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk MoonCountdown.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoonCountdown-apk
+          path: MoonCountdown.apk
+
+      # Publish the APK on a "test build" release page so it can be
+      # downloaded straight onto a phone. Updated on every push.
+      - name: Publish test build
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="test-build"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "Moon Countdown – latest test build" \
+              --notes "Open this page on your Android phone and tap MoonCountdown.apk to download and install."
+          gh release upload "$TAG" MoonCountdown.apk --clobber
+          gh release edit "$TAG" --notes "Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7} (run #${GITHUB_RUN_NUMBER}). Open this page on your Android phone and tap MoonCountdown.apk to download and install."
+
+  # Install the APK built above on an Android emulator, use it like a person
+  # would (pick date, time, search a city, start the countdown) and save
+  # screenshots of every step.
+  emulator-check:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: MoonCountdown-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run app on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r MoonCountdown.apk
+            python3 .github/scripts/ui_walkthrough.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: screenshots/
+
+      - name: Add screenshots to test build page
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload test-build screenshots/*.png --clobber
